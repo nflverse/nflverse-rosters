@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       datasets:
-        description: 'Which data to update (current season). "all" skips injuries Mar-Aug'
+        description: 'Which data to update (current season; officials: all seasons). "all" skips injuries Mar-Aug'
         required: true
         default: 'all'
         type: choice
@@ -16,8 +16,9 @@ on:
           - rosters
           - injuries
           - depth_charts
+          - officials
 
-name: Update Rosters, Injuries and Depth Charts
+name: Update Rosters, Injuries, Depth Charts and Officials
 
 # Never run two updates at the same time.
 concurrency:
@@ -42,16 +43,16 @@ jobs:
           set -euo pipefail
 
           case "$DATASETS" in
-            all)          types="rosters injuries depth_charts"
+            all)          types="rosters injuries depth_charts officials"
                           # Injury reports only exist during the season. From
                           # Mar 15 the roster season is the next one, which has
                           # none before September. datasets=injuries forces it.
                           month=$(date -u +%-m)
                           if [ "$month" -ge 3 ] && [ "$month" -le 8 ]; then
                             echo "::notice title=Injuries skipped::No injury reports outside Sep-Feb. Dispatch datasets=injuries to force it."
-                            types="rosters depth_charts"
+                            types="rosters depth_charts officials"
                           fi ;;
-            rosters|injuries|depth_charts) types="$DATASETS" ;;
+            rosters|injuries|depth_charts|officials) types="$DATASETS" ;;
             *) echo "::error::Unknown datasets value '$DATASETS'"; exit 1 ;;
           esac
 
@@ -59,7 +60,8 @@ jobs:
             $types | split(" ") | map({type: ., script: {
               rosters: "exec/update_roster.R",
               injuries: "exec/update-injuries.R",
-              depth_charts: "exec/update-depth-charts.R"}[.]})')
+              depth_charts: "exec/update-depth-charts.R",
+              officials: "exec/update_officials.R"}[.]})')
           echo "Jobs: $jobs"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
@@ -73,7 +75,11 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.update_setup.outputs.jobs) }}
     steps:
+      # No credentials in .git/config while setup installs unpinned code.
+      # officials pushes with its own token below.
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       # Setup installs this repo's DESCRIPTION dependencies, incl. the
       # private nflapi, ngsscrapR and nflverse-espn: read-only token.
@@ -100,7 +106,48 @@ jobs:
           contents: write
 
       - name: Release ${{ matrix.type }}
+        if: matrix.type != 'officials'
         run: Rscript ${{ matrix.script }}
         env:
           # used by the gh cli for release uploads
+          GH_TOKEN: ${{ steps.upload-token.outputs.token }}
+
+      # officials: build the data, commit new IDs to this repo, then upload,
+      # so every published ID is stored.
+      - name: Build officials
+        if: matrix.type == 'officials'
+        run: Rscript ${{ matrix.script }}
+        env:
+          # read access to the private gbs release of nflapi
+          GITHUB_PAT: ${{ steps.read-token.outputs.token }}
+
+      - id: push-token
+        if: matrix.type == 'officials'
+        uses: nflverse/actions/app-token@v1
+        with:
+          client-id: ${{ vars.NFLVERSE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NFLVERSE_APP_PRIVATE_KEY }}
+          contents: write
+
+      - name: Use the push token
+        if: matrix.type == 'officials'
+        env:
+          TOKEN: ${{ steps.push-token.outputs.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git remote set-url origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+      - uses: nflverse/actions/commit-and-push@v1
+        if: matrix.type == 'officials'
+        with:
+          paths: exec/officials_ids.csv
+          message: Add new official IDs
+
+      - name: Release officials
+        if: matrix.type == 'officials'
+        run: >-
+          Rscript -e 'nflversedata::nflverse_save(readRDS("build/officials.rds"),
+          file_name = "officials", nflverse_type = "officials",
+          release_tag = "officials")'
+        env:
           GH_TOKEN: ${{ steps.upload-token.outputs.token }}
