@@ -17,6 +17,17 @@ on:
           - injuries
           - depth_charts
           - officials
+          - roster_ids
+      seasons:
+        description: 'roster_ids only: seasons to repair, e.g. "2019,2023" (empty: all)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'roster_ids only: report the changes without uploading'
+        required: false
+        default: true
+        type: boolean
 
 name: Update Rosters, Injuries, Depth Charts and Officials
 
@@ -52,7 +63,8 @@ jobs:
                             echo "::notice title=Injuries skipped::No injury reports outside Sep-Feb. Dispatch datasets=injuries to force it."
                             types="rosters depth_charts officials"
                           fi ;;
-            rosters|injuries|depth_charts|officials) types="$DATASETS" ;;
+            # roster_ids repairs past seasons and only runs when dispatched
+            rosters|injuries|depth_charts|officials|roster_ids) types="$DATASETS" ;;
             *) echo "::error::Unknown datasets value '$DATASETS'"; exit 1 ;;
           esac
 
@@ -61,7 +73,8 @@ jobs:
               rosters: "exec/update_roster.R",
               injuries: "exec/update-injuries.R",
               depth_charts: "exec/update-depth-charts.R",
-              officials: "exec/update_officials.R"}[.]})')
+              officials: "exec/update_officials.R",
+              roster_ids: "exec/repair_roster_ids.R"}[.]})')
           echo "Jobs: $jobs"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
@@ -111,6 +124,9 @@ jobs:
         env:
           # used by the gh cli for release uploads
           GH_TOKEN: ${{ steps.upload-token.outputs.token }}
+          # roster_ids only
+          NFLVERSE_SEASONS: ${{ inputs.seasons }}
+          NFLVERSE_DRY_RUN: ${{ inputs.dry_run }}
 
       # officials: build the data, commit new IDs to this repo, then upload,
       # so every published ID is stored.

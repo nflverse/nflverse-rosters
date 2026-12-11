@@ -5,7 +5,8 @@
 build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE)) {
   cli::cli_alert_info("Building rosters for {season}")
   season <- as.numeric(season)
-  df_players <- load_nflverse_players()
+  players_raw <- nflreadr::load_players()
+  df_players <- load_nflverse_players(players_raw)
 
   weekly_rosters <- tibble::tibble()
   roster <- tibble::tibble()
@@ -201,6 +202,16 @@ build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE))
         )
       )
     )
+
+  # IDs and birth dates as in the players data, the source of truth for them
+  if (nrow(weekly_rosters) > 0) {
+    weekly_rosters <- weekly_rosters |>
+      apply_players_ids(players_raw) |>
+      drop_misassigned_rows(players_raw)
+  }
+  roster <- roster |>
+    apply_players_ids(players_raw) |>
+    drop_misassigned_rows(players_raw)
 
   return(list(season = roster, weekly = weekly_rosters))
 }
