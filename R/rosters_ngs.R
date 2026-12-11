@@ -94,5 +94,90 @@ build_rosters_weekly_ngsapi <- function(season) {
       NULL # sometimes ngsscrapR::scrape_rosters() returns this, sometimes it doesn't
   })
 
+  weekly_rosters <- clean_ngs_roster_records(weekly_rosters)
+
   return(weekly_rosters)
+}
+
+#' Clean known data problems in NGS roster records
+#'
+#' 1. NGS returns missing IDs as empty strings. They are converted to `NA`
+#'    so that the fallback joins on `gsis_it_id` work.
+#' 2. NGS sometimes attaches another player's `smart_id` to a record. A
+#'    `smart_id` encodes the player's `esb_id`, so a `smart_id` that does not
+#'    match the `esb_id` is dropped.
+#' 3. NGS sometimes attaches another player's `display_name` to a record. If
+#'    the `display_name` contains neither the first, football nor last name,
+#'    it is rebuilt from football (or first) name and last name.
+#'
+#' @param roster dataframe of NGS roster records
+#' @return cleaned dataframe
+clean_ngs_roster_records <- function(roster) {
+  id_cols <- c("gsis_id", "gsis_it_id", "esb_id", "smart_id")
+  roster <- roster |>
+    dplyr::mutate(dplyr::across(
+      dplyr::any_of(id_cols) & dplyr::where(is.character),
+      ~ dplyr::na_if(stringr::str_trim(.x), "")
+    ))
+
+  if (all(c("smart_id", "esb_id") %in% names(roster))) {
+    bad_smart <- !is.na(roster$smart_id) &
+      !is.na(roster$esb_id) &
+      !smart_id_matches_esb_id(roster$smart_id, roster$esb_id)
+    if (any(bad_smart)) {
+      cli::cli_alert_warning(
+        "Dropping {sum(bad_smart)} NGS smart_id{?s} that do{?es/} not match the esb_id: {.val {unique(roster$esb_id[bad_smart])}}"
+      )
+      roster$smart_id[bad_smart] <- NA_character_
+    }
+  }
+
+  if (all(c("display_name", "first_name", "last_name") %in% names(roster))) {
+    football_name <- if ("football_name" %in% names(roster)) roster$football_name else NA_character_
+    contains <- function(x, pattern) {
+      !is.na(pattern) & nzchar(pattern) &
+        stringr::str_detect(tolower(x), stringr::fixed(tolower(dplyr::coalesce(pattern, ""))))
+    }
+    bad_name <- !is.na(roster$display_name) &
+      !is.na(roster$last_name) &
+      !contains(roster$display_name, roster$last_name) &
+      !contains(roster$display_name, roster$first_name) &
+      !contains(roster$display_name, football_name)
+    if (any(bad_name)) {
+      new_name <- paste(
+        dplyr::coalesce(football_name, roster$first_name),
+        roster$last_name
+      )[bad_name]
+      cli::cli_alert_warning(
+        "Rebuilding {sum(bad_name)} NGS display_name{?s} that do{?es/} not match first/last name: {.val {unique(paste(roster$display_name[bad_name], '->', new_name))}}"
+      )
+      roster$display_name[bad_name] <- new_name
+    }
+  }
+
+  roster
+}
+
+#' Check whether a smart_id belongs to an esb_id
+#'
+#' The first 18 characters of a smart_id encode the esb_id: "3200", the hex
+#' codes of the three letters, then the six digits, e.g. esb_id "BAR591037"
+#' gives "32004241-5259-1037".
+#'
+#' @param smart_id,esb_id character vectors
+#' @return logical vector, `NA` where the esb_id has an unexpected format
+smart_id_matches_esb_id <- function(smart_id, esb_id) {
+  ok <- !is.na(esb_id) & grepl("^[A-Z]{3}[0-9]{6}$", esb_id)
+  hex <- function(i) {
+    ch <- substr(ifelse(ok, esb_id, "AAA000000"), i, i)
+    sprintf("%02x", vapply(ch, utf8ToInt, integer(1), USE.NAMES = FALSE))
+  }
+  expected <- paste0(
+    "3200", hex(1), hex(2), "-",
+    hex(3), substr(esb_id, 4, 5), "-",
+    substr(esb_id, 6, 9)
+  )
+  out <- tolower(substr(smart_id, 1, 18)) == expected
+  out[!ok] <- NA
+  out
 }
