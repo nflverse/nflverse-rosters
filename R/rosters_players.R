@@ -44,7 +44,10 @@ load_nflverse_players <- function(players = nflreadr::load_players()) {
 #' For every row whose `gsis_id` is in the players data, each column takes the
 #' players value if there is one. Without one, the roster value of a row with a
 #' `gsis_id` is kept unless the players data give it to another player, then it
-#' is removed. Rows without `gsis_id` are left as they are.
+#' is removed. It is also removed if the roster gives it to more than one
+#' `gsis_id` (e.g. NGS gave the 2018 Saints players Trevor Darling and Josh
+#' Smith the same `gsis_it_id`, #94): nothing tells which player it belongs to.
+#' Rows without `gsis_id` are left as they are.
 #'
 #' @param roster weekly or season roster data
 #' @param players output of `nflreadr::load_players()`
@@ -87,6 +90,21 @@ apply_players_ids <- function(roster, players = nflreadr::load_players()) {
 
     target[use] <- value[use]
     target[clear] <- NA
+
+    # A roster value the players data don't settle that is on more than one
+    # gsis_id: remove it from all of them. Some sources use "" for missing
+    # values, that's no shared ID.
+    has_id <- !is.na(roster$gsis_id) & !is.na(target) &
+      as.character(target) != ""
+    shared <- tapply(
+      roster$gsis_id[has_id],
+      as.character(target[has_id]),
+      function(x) length(unique(x)) > 1
+    )
+    ambiguous <- has_id & !use &
+      as.character(target) %in% names(shared)[shared]
+    target[ambiguous] <- NA
+
     roster[[col]] <- target
   }
   roster
