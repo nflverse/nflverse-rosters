@@ -28,5 +28,8 @@ between seasons in both directions, so the players data can't settle them.
 For every row whose \code{gsis_id} is in the players data, each column takes the
 players value if there is one. Without one, the roster value of a row with a
 \code{gsis_id} is kept unless the players data give it to another player, then it
-is removed. Rows without \code{gsis_id} are left as they are.
+is removed. It is also removed if the roster gives it to more than one
+\code{gsis_id} (e.g. NGS gave the 2018 Saints players Trevor Darling and Josh
+Smith the same \code{gsis_it_id}, #94): nothing tells which player it belongs to.
+Rows without \code{gsis_id} are left as they are.
 }
