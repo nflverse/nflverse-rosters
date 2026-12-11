@@ -1,5 +1,5 @@
 # Repair the released season and weekly rosters of past seasons: take player
-# IDs and birth dates from the players data and drop rows that carry another
+# IDs from the players data and drop rows that carry another
 # player's gsis_id (see apply_players_ids() and drop_misassigned_rows()).
 # The daily update rebuilds only the current season, so older files keep what
 # their sources gave them when they were built.
@@ -24,7 +24,7 @@ repair <- function(data, label) {
   fixed <- apply_players_ids(data, players)
   drop <- misassigned_rows(fixed, players)
   cols <- intersect(
-    c("pfr_id", "esb_id", "espn_id", "pff_id", "smart_id", "gsis_it_id", "birth_date"),
+    c("pfr_id", "esb_id", "espn_id", "pff_id", "smart_id", "gsis_it_id"),
     names(data)
   )
   changed <- vapply(cols, function(col) {

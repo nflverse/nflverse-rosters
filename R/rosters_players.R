@@ -30,13 +30,16 @@ load_nflverse_players <- function(players = nflreadr::load_players()) {
   return(df_players)
 }
 
-#' Take player IDs and birth dates from the nflverse players data
+#' Take player IDs from the nflverse players data
 #'
 #' The players data are the source of truth for these columns: their ID
 #' matching is checked for plausibility on every update (nflverse-players).
 #' Roster sources (NGS, Shield, `load_ff_playerids()`) can carry another
-#' player's ID or an outdated birth date, and those values used to stay in the
-#' rosters because the players data only filled missing values.
+#' player's ID, and those values used to stay in the rosters because the
+#' players data only filled missing values.
+#'
+#' Birth dates are left alone: the NFL changes the birth dates of some players
+#' between seasons in both directions, so the players data can't settle them.
 #'
 #' For every row whose `gsis_id` is in the players data, each column takes the
 #' players value if there is one. Without one, the roster value of a row with a
@@ -55,8 +58,7 @@ apply_players_ids <- function(roster, players = nflreadr::load_players()) {
     espn_id = "espn_id",
     pff_id = "pff_id",
     smart_id = "smart_id",
-    gsis_it_id = "nfl_id",
-    birth_date = "birth_date"
+    gsis_it_id = "nfl_id"
   )
   cols <- cols[names(cols) %in% names(roster)]
   if (!"gsis_id" %in% names(roster) || length(cols) == 0) return(roster)
@@ -69,7 +71,6 @@ apply_players_ids <- function(roster, players = nflreadr::load_players()) {
   for (col in names(cols)) {
     target <- roster[[col]]
     as_type <- function(x) {
-      if (inherits(target, "Date")) return(as.Date(x))
       if (is.integer(target)) return(as.integer(x))
       if (is.numeric(target)) return(as.numeric(x))
       as.character(x)
@@ -80,13 +81,9 @@ apply_players_ids <- function(roster, players = nflreadr::load_players()) {
     # Players data have a value: use it
     use <- known & !is.na(value)
     # No value, but the roster value belongs to another player: remove it
-    if (col != "birth_date") {
-      owner <- players$gsis_id[match(as.character(target), as.character(from_players))]
-      clear <- !is.na(roster$gsis_id) & is.na(value) & !is.na(target) &
-        !is.na(owner) & owner != roster$gsis_id
-    } else {
-      clear <- rep(FALSE, length(target))
-    }
+    owner <- players$gsis_id[match(as.character(target), as.character(from_players))]
+    clear <- !is.na(roster$gsis_id) & is.na(value) & !is.na(target) &
+      !is.na(owner) & owner != roster$gsis_id
 
     target[use] <- value[use]
     target[clear] <- NA

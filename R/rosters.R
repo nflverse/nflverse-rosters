@@ -203,7 +203,7 @@ build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE))
       )
     )
 
-  # IDs and birth dates as in the players data, the source of truth for them
+  # IDs as in the players data, the source of truth for them
   if (nrow(weekly_rosters) > 0) {
     weekly_rosters <- weekly_rosters |>
       apply_players_ids(players_raw) |>

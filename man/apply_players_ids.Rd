@@ -2,7 +2,7 @@
 % Please edit documentation in R/rosters_players.R
 \name{apply_players_ids}
 \alias{apply_players_ids}
-\title{Take player IDs and birth dates from the nflverse players data}
+\title{Take player IDs from the nflverse players data}
 \usage{
 apply_players_ids(roster, players = nflreadr::load_players())
 }
@@ -18,10 +18,13 @@ apply_players_ids(roster, players = nflreadr::load_players())
 The players data are the source of truth for these columns: their ID
 matching is checked for plausibility on every update (nflverse-players).
 Roster sources (NGS, Shield, \code{load_ff_playerids()}) can carry another
-player's ID or an outdated birth date, and those values used to stay in the
-rosters because the players data only filled missing values.
+player's ID, and those values used to stay in the rosters because the
+players data only filled missing values.
 }
 \details{
+Birth dates are left alone: the NFL changes the birth dates of some players
+between seasons in both directions, so the players data can't settle them.
+
 For every row whose \code{gsis_id} is in the players data, each column takes the
 players value if there is one. Without one, the roster value of a row with a
 \code{gsis_id} is kept unless the players data give it to another player, then it
