@@ -4,7 +4,10 @@
 \alias{load_nflverse_players}
 \title{Process \code{load_players()} as root of players dataframe}
 \usage{
-load_nflverse_players()
+load_nflverse_players(players = nflreadr::load_players())
+}
+\arguments{
+\item{players}{output of \code{nflreadr::load_players()}}
 }
 \value{
 dataframe of \code{load_players()} output
