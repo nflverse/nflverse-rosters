@@ -19,7 +19,7 @@ on:
           - officials
           - roster_ids
       seasons:
-        description: 'roster_ids only: seasons to repair, e.g. "2019,2023" (empty: all)'
+        description: 'rosters and roster_ids: seasons, e.g. "2019,2023" (empty: rosters builds the current season, roster_ids repairs all)'
         required: false
         default: ''
         type: string
@@ -124,8 +124,9 @@ jobs:
         env:
           # used by the gh cli for release uploads
           GH_TOKEN: ${{ steps.upload-token.outputs.token }}
-          # roster_ids only
+          # rosters and roster_ids
           NFLVERSE_SEASONS: ${{ inputs.seasons }}
+          # roster_ids only
           NFLVERSE_DRY_RUN: ${{ inputs.dry_run }}
 
       # officials: build the data, commit new IDs to this repo, then upload,
