@@ -5,7 +5,8 @@
 # their sources gave them when they were built.
 #
 # NFLVERSE_SEASONS: seasons to repair, e.g. "2019,2023" (default: all)
-# NFLVERSE_DRY_RUN: "true" to report the changes without uploading
+# NFLVERSE_DRY_RUN: "false" to upload; anything else (or unset) only reports
+#   the changes
 cli::cli_alert_info("JOB START")
 pkgload::load_all()
 
@@ -15,7 +16,8 @@ seasons <- if (nzchar(seasons)) {
 } else {
   1999:nflreadr::most_recent_season(roster = TRUE)
 }
-dry_run <- identical(tolower(Sys.getenv("NFLVERSE_DRY_RUN")), "true")
+# Fail safe: only "false" uploads, also when the variable is unset
+dry_run <- !identical(tolower(Sys.getenv("NFLVERSE_DRY_RUN")), "false")
 players <- nflreadr::load_players()
 
 # Report the changed values per column and the dropped rows

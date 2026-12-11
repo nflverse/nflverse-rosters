@@ -127,6 +127,7 @@ misassigned_rows <- function(roster, players = nflreadr::load_players()) {
     paste,
     c(as.list(as.data.frame(roster)[c(keys, "gsis_id")]), sep = "|")
   )
-  matches <- !is.na(name) & roster$full_name == name
-  !is.na(name) & !matches & group %in% group[matches]
+  matches <- !is.na(name) & !is.na(roster$full_name) & roster$full_name == name
+  !is.na(name) & !is.na(roster$full_name) & !matches &
+    group %in% group[matches]
 }
