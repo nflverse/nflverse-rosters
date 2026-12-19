@@ -69,8 +69,7 @@ build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE))
       ) |>
       nflreadr:::join_coalesce(
         df_players,
-        by = c("gsis_id" = "gsis_id"),
-        na_matches = "never"
+        by = c("gsis_id" = "gsis_id")
       )
     # fix for missing gsis_ids
     weekly_rosters_missing <- weekly_rosters |>
@@ -81,8 +80,7 @@ build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE))
         tibble::as_tibble() |>
         nflreadr:::join_coalesce(
           df_players,
-          by = c("gsis_it_id" = "gsis_it_id"),
-          na_matches = "never"
+          by = c("gsis_it_id" = "gsis_it_id")
         )
 
       weekly_rosters <- weekly_rosters |>
@@ -142,7 +140,7 @@ build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE))
       dplyr::across(dplyr::any_of(c("gsis_it_id", "smart_id")), as.character),
       dplyr::across(dplyr::any_of(c("entry_year", "rookie_year")), as.integer)
     ) |>
-    nflreadr:::join_coalesce(df_players, by = c("gsis_id" = "gsis_id"), na_matches = "never")
+    nflreadr:::join_coalesce(df_players, by = c("gsis_id" = "gsis_id"))
 
   roster_missing <- roster |>
     dplyr::filter(is.na(gsis_id))
@@ -151,8 +149,7 @@ build_rosters <- function(season = nflreadr:::most_recent_season(roster = TRUE))
     roster_missing <- roster_missing |>
       tibble::as_tibble() |>
       nflreadr:::join_coalesce(df_players,
-                               by = c("gsis_it_id" = "gsis_it_id"),
-                               na_matches = "never"
+                               by = c("gsis_it_id" = "gsis_it_id")
       )
     roster <- roster |>
       dplyr::filter(!is.na(gsis_id)) |>
