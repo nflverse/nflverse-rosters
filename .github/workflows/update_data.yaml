@@ -17,9 +17,10 @@ on:
           - injuries
           - depth_charts
           - officials
+          - transactions
           - roster_ids
       seasons:
-        description: 'rosters and roster_ids: seasons, e.g. "2019,2023" (empty: rosters builds the current season, roster_ids repairs all)'
+        description: 'rosters, transactions and roster_ids: seasons, e.g. "2019,2023" (empty: rosters and transactions build the current season, roster_ids repairs all)'
         required: false
         default: ''
         type: string
@@ -29,7 +30,7 @@ on:
         default: true
         type: boolean
 
-name: Update Rosters, Injuries, Depth Charts and Officials
+name: Update Rosters, Injuries, Depth Charts, Officials and Transactions
 
 # Never run two updates at the same time.
 concurrency:
@@ -54,17 +55,17 @@ jobs:
           set -euo pipefail
 
           case "$DATASETS" in
-            all)          types="rosters injuries depth_charts officials"
+            all)          types="rosters injuries depth_charts officials transactions"
                           # Injury reports only exist during the season. From
                           # Mar 15 the roster season is the next one, which has
                           # none before September. datasets=injuries forces it.
                           month=$(date -u +%-m)
                           if [ "$month" -ge 3 ] && [ "$month" -le 8 ]; then
                             echo "::notice title=Injuries skipped::No injury reports outside Sep-Feb. Dispatch datasets=injuries to force it."
-                            types="rosters depth_charts officials"
+                            types="rosters depth_charts officials transactions"
                           fi ;;
             # roster_ids repairs past seasons and only runs when dispatched
-            rosters|injuries|depth_charts|officials|roster_ids) types="$DATASETS" ;;
+            rosters|injuries|depth_charts|officials|transactions|roster_ids) types="$DATASETS" ;;
             *) echo "::error::Unknown datasets value '$DATASETS'"; exit 1 ;;
           esac
 
@@ -74,6 +75,7 @@ jobs:
               injuries: "exec/update-injuries.R",
               depth_charts: "exec/update-depth-charts.R",
               officials: "exec/update_officials.R",
+              transactions: "exec/update_transactions.R",
               roster_ids: "exec/repair_roster_ids.R"}[.]})')
           echo "Jobs: $jobs"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
@@ -124,7 +126,7 @@ jobs:
         env:
           # used by the gh cli for release uploads
           GH_TOKEN: ${{ steps.upload-token.outputs.token }}
-          # rosters and roster_ids
+          # rosters, transactions and roster_ids
           NFLVERSE_SEASONS: ${{ inputs.seasons }}
           # roster_ids only
           NFLVERSE_DRY_RUN: ${{ inputs.dry_run }}

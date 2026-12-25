@@ -1,6 +1,6 @@
 # nflverse rosters
 
-This repository stores code and workflows for updating nflverse rosters, depth charts, and practice reports/injuries. The data itself is now being automatically pushed to GitHub releases at <https://github.com/nflverse/nflverse-data/releases>, which reduces repository bloat and improves automation.
+This repository stores code and workflows for updating nflverse rosters, depth charts, practice reports/injuries, officials, and transactions. The data itself is now being automatically pushed to GitHub releases at <https://github.com/nflverse/nflverse-data/releases>, which reduces repository bloat and improves automation.
 
 For more on why we use releases, see [Tan's talk  at rstudio::conf(2022).](https://github.com/tanho63/project_immortality)
 
