@@ -52,11 +52,13 @@ update_season <- function(season) {
   transactions <- nflapi::nflapi_transactions(season)
 
   if (nrow(transactions) == 0) {
-    if (season > current_season) {
-      cli::cli_alert_info("Season {season} has no transactions yet")
-      return(invisible())
+    if (season < current_season) {
+      cli::cli_abort("Found no transactions. Won't upload.")
     }
-    cli::cli_abort("Found no transactions. Won't upload.")
+    # The league year can start after March 15, when the load functions switch to
+    # the new season. Upload a file without rows, so that they find one. The
+    # comparison below keeps it from replacing published transactions.
+    cli::cli_alert_info("Season {season} has no transactions yet")
   }
 
   # Older seasons lack many GSIS IDs. The players data can't fill them: it lacks
